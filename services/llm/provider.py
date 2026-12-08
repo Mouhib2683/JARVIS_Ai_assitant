@@ -70,9 +70,12 @@ class OpenRouterLLMProvider:
             role = item.get("role")
             content = item.get("content")
 
-            if role in ("user", "assistant") and isinstance(content, str):
-                if content.strip():
-                    messages.append({"role": role, "content": content})
+            if (
+                role in ("user", "assistant")
+                and isinstance(content, str)
+                and content.strip()
+            ):
+                messages.append({"role": role, "content": content})
 
         messages.append({"role": "user", "content": message})
 
