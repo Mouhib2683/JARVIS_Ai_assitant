@@ -2,7 +2,7 @@
 import os
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from services.llm.provider import (
@@ -28,6 +28,18 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     conversation_id: str
+    
+class ConversationSummary(BaseModel):
+    conversation_id: str
+    title: str
+    created_at: str
+    updated_at: str
+
+
+class MessageResponse(BaseModel):
+    role: str
+    content: str
+    created_at: str
 
 
 def get_provider() -> LLMProvider:
@@ -81,3 +93,39 @@ def chat(request: ChatRequest) -> ChatResponse:
         reply=reply,
         conversation_id=conversation_id,
     )
+    
+@router.get("/conversations", response_model=list[ConversationSummary])
+def list_conversations(
+    limit: int = Query(default=50, ge=1, le=100),
+) -> list[ConversationSummary]:
+    conversations = memory_store.list_conversations(limit=limit)
+
+    return [
+        ConversationSummary(**conversation)
+        for conversation in conversations
+    ]
+
+
+@router.get(
+    "/{conversation_id}/messages",
+    response_model=list[MessageResponse],
+)
+def get_conversation_messages(
+    conversation_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> list[MessageResponse]:
+    if not memory_store.conversation_exists(conversation_id):
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found.",
+        )
+
+    messages = memory_store.get_messages(
+        conversation_id,
+        limit=limit,
+    )
+
+    return [
+        MessageResponse(**message)
+        for message in messages
+    ]
